@@ -26,8 +26,6 @@ old-scripts/
 *.sublime-project
 *.sublime-workspace
 
-ssh-helper.exp
-
 # Test results
 test-results/
 *.test.log

@@ -9,17 +9,22 @@ Automated configuration for GL.iNet routers (AXT1800 and similar) to create:
 
 ## ⚠️ IMPORTANT: Which Script to Run?
 
-**ONLY RUN THIS SCRIPT:**
+**TO CONFIGURE YOUR ROUTER, ONLY RUN THIS SCRIPT:**
 ```bash
 ./configure-router.exp
 ```
 
-**DO NOT RUN:**
-- ❌ `apply-config-direct.exp` (old version with bugs)
-- ❌ `download-backup.exp` (helper script only)
-- ❌ `ssh-helper.exp` (helper script only)
+**DO NOT RUN these (they are helpers or old versions):**
+- ❌ `router-ssh.sh` (helper script, don't run directly)
+- ❌ `ssh-helper.exp` (helper script, don't run directly)
+- ❌ Any `.sh` scripts except test scripts (see Testing section)
 
-**The `configure-router.exp` script is the ONLY script you need!**
+**The `configure-router.exp` script is the ONLY script needed to configure your router!**
+
+**For testing** (optional, after configuration):
+- ✅ `test-isolation.sh` - Test guest network isolation
+- ✅ `verify-setup.sh` - Verify configuration
+- ✅ `test-network-connection.sh` - Test connectivity
 
 ---
 
