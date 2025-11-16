@@ -5,6 +5,80 @@ Automated configuration for GL.iNet routers (AXT1800 and similar) to create:
 - **Guest network:** Isolated with NAT, internet-only access
 - **Failsafe access:** Always accessible management IP
 
+## Network Diagram
+
+```
+                    Internet
+                       ↓
+              Main Router (DHCP Server)
+                192.168.x.1
+                       ↓
+        ┌──────────────┴──────────────┐
+        │                             │
+        │    GL.iNet Router           │
+        │    (Bridge Mode)            │
+        │                             │
+        │    • DHCP IP: 192.168.x.123 │
+        │    • Failsafe: 172.16.8.1   │
+        │                             │
+        └─────┬──────────┬────────────┘
+              │          │
+    ┌─────────┴───┐   ┌──┴─────────────┐
+    │ Main Network│   │ Guest Network  │
+    │ (Bridge)    │   │ (NAT + Isolated)│
+    │             │   │                │
+    │ • LAN ports │   │ • 172.16.9.1/24│
+    │ • WiFi 2.4  │   │ • WiFi 2.4+5GHz│
+    │ • WiFi 5GHz │   │                │
+    │             │   │ ✅ Internet    │
+    │ ✅ Full LAN │   │ ❌ No LAN      │
+    │ ✅ Internet │   │ ❌ No Router   │
+    └─────────────┘   └────────────────┘
+```
+
+---
+
+## Getting Started from Scratch
+
+### Prerequisites
+
+1. **GL.iNet router** (AXT1800 or similar OpenWRT router)
+2. **Factory reset router** (recommended starting point)
+3. **Computer with SSH access** and `expect` installed
+4. **Network cable** to connect router
+
+### Installation Steps
+
+```bash
+# 1. Clone or download this repository
+git clone <your-repo-url>
+cd glinet-lan-guest
+
+# 2. Copy the example environment file
+cp .env.example .env
+
+# 3. Edit .env with your settings
+nano .env
+# or
+vim .env
+
+# 4. Connect to factory-reset router
+# Router default IP: 192.168.8.1
+# Default password: (check your router label)
+
+# 5. Run configuration script
+chmod +x configure-router.exp
+./configure-router.exp
+
+# 6. Wait for configuration to complete (about 30 seconds)
+# Router will restart services automatically
+
+# 7. Connect to router using new failsafe IP
+ssh root@172.16.8.1
+```
+
+**That's it!** Your router is now configured.
+
 ---
 
 ## Quick Start
