@@ -40,6 +40,34 @@ Automated configuration for GL.iNet routers (AXT1800 and similar) to create:
 
 ## Getting Started from Scratch
 
+### Setup Timeline
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 1: ISOLATED                                          │
+│  ├─ Factory reset router                                    │
+│  ├─ Connect computer to router directly                     │
+│  ├─ Router IP: 192.168.8.1                                  │
+│  └─ Run configuration script                                │
+│     └─ Script configures: DHCP client, failsafe IP, guest  │
+└─────────────────────────────────────────────────────────────┘
+                           ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 2: CONNECT TO MAIN NETWORK                          │
+│  ├─ Plug router into main network (LAN port)               │
+│  ├─ Router gets DHCP IP (e.g., 192.168.x.123)              │
+│  └─ Wait 10-20 seconds                                      │
+└─────────────────────────────────────────────────────────────┘
+                           ↓
+┌─────────────────────────────────────────────────────────────┐
+│  Phase 3: READY                                             │
+│  ├─ Access via failsafe: ssh root@172.16.8.1               │
+│  ├─ Access via DHCP IP: ssh root@192.168.x.123             │
+│  ├─ Main WiFi: MyNetwork (192.168.x.x clients)             │
+│  └─ Guest WiFi: Guest-Network (172.16.9.x clients)         │
+└─────────────────────────────────────────────────────────────┘
+```
+
 ### Prerequisites
 
 1. **GL.iNet router** (AXT1800 or similar OpenWRT router)
@@ -48,6 +76,8 @@ Automated configuration for GL.iNet routers (AXT1800 and similar) to create:
 4. **Network cable** to connect router
 
 ### Installation Steps
+
+#### Step 1: Initial Setup (Router NOT connected to main network yet)
 
 ```bash
 # 1. Clone or download this repository
@@ -61,23 +91,65 @@ cp .env.example .env
 nano .env
 # or
 vim .env
-
-# 4. Connect to factory-reset router
-# Router default IP: 192.168.8.1
-# Default password: (check your router label)
-
-# 5. Run configuration script
-chmod +x configure-router.exp
-./configure-router.exp
-
-# 6. Wait for configuration to complete (about 30 seconds)
-# Router will restart services automatically
-
-# 7. Connect to router using new failsafe IP
-ssh root@172.16.8.1
 ```
 
-**That's it!** Your router is now configured.
+#### Step 2: Connect to Factory-Reset Router
+
+**IMPORTANT:** Router should be isolated during configuration:
+
+```bash
+# Connect your computer to router via:
+# - Option A: Network cable to LAN port (eth1 or eth2)
+# - Option B: WiFi to default SSID (check router label)
+
+# Router default IP: 192.168.8.1
+# Default password: (check your router label or documentation)
+
+# Test connection
+ping 192.168.8.1
+ssh root@192.168.8.1
+```
+
+#### Step 3: Run Configuration Script
+
+```bash
+# Make script executable
+chmod +x configure-router.exp
+
+# Run configuration
+./configure-router.exp
+
+# Wait for configuration to complete (about 30 seconds)
+# Router will restart network and firewall services automatically
+```
+
+#### Step 4: Connect Router to Main Network
+
+**NOW plug the router into your main network:**
+
+```bash
+# Option A: Via LAN port (recommended)
+# Connect main network cable to router's LAN port (eth1 or eth2)
+# Router will bridge LAN ports automatically
+
+# Option B: Via WAN port (if you have a cable to WAN)
+# Note: This configuration doesn't use WAN port in current setup
+```
+
+**Wait 10-20 seconds** for router to obtain DHCP IP from main network.
+
+#### Step 5: Access Configured Router
+
+```bash
+# Option A: Use failsafe IP (always works)
+ssh root@172.16.8.1
+
+# Option B: Find DHCP IP (check main router's DHCP leases)
+# Look for hostname: GL-AXT1800-1 (or your configured hostname)
+ssh root@192.168.x.123  # Example DHCP IP
+```
+
+**That's it!** Your router is now configured and connected to your main network.
 
 ---
 
