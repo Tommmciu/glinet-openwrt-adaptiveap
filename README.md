@@ -341,11 +341,9 @@ The configuration is **fully portable** across different networks:
 - **`router-ssh.sh`** - Helper for SSH commands (optional, don't run directly)
 
 ### Documentation
-- **`README.md`** - This file
-- **`CONFIGURATION-COMPLETE.md`** - Detailed configuration status
-- **`CONFIGURATION-CHANGES-REPORT.md`** - Complete change analysis
-- **`CHANGES-SUMMARY.md`** - Quick reference
+- **`README.md`** - This file (main documentation)
 - **`TESTING-GUIDE.md`** - Testing procedures
+- **`docs/`** - Archived development docs and reports
 
 ### Testing
 - **`test-isolation.sh`** - Automated isolation tests
