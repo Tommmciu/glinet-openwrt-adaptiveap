@@ -5,6 +5,24 @@ Automated configuration for GL.iNet routers (AXT1800 and similar) to create:
 - **Guest network:** Isolated with NAT, internet-only access
 - **Failsafe access:** Always accessible management IP
 
+---
+
+## ⚠️ IMPORTANT: Which Script to Run?
+
+**ONLY RUN THIS SCRIPT:**
+```bash
+./configure-router.exp
+```
+
+**DO NOT RUN:**
+- ❌ `apply-config-direct.exp` (old version with bugs)
+- ❌ `download-backup.exp` (helper script only)
+- ❌ `ssh-helper.exp` (helper script only)
+
+**The `configure-router.exp` script is the ONLY script you need!**
+
+---
+
 ## Network Diagram
 
 ```
@@ -112,16 +130,20 @@ ssh root@192.168.8.1
 
 #### Step 3: Run Configuration Script
 
+**⚠️ IMPORTANT: Only run configure-router.exp (the main script)**
+
 ```bash
-# Make script executable
+# Make script executable (only needed once)
 chmod +x configure-router.exp
 
-# Run configuration
+# Run THE MAIN configuration script
 ./configure-router.exp
 
 # Wait for configuration to complete (about 30 seconds)
 # Router will restart network and firewall services automatically
 ```
+
+**Common mistake:** Running the wrong script! If you see multiple `.exp` files, ignore them - only `configure-router.exp` is needed!
 
 #### Step 4: Connect Router to Main Network
 
@@ -153,9 +175,17 @@ ssh root@192.168.x.123  # Example DHCP IP
 
 ---
 
-## Quick Start
+## Quick Start (TL;DR)
+
+**If you already have a factory-reset router connected:**
 
 ### 1. Configure Settings
+
+Copy the example file and edit it:
+```bash
+cp .env.example .env
+nano .env  # or vim .env
+```
 
 Edit `.env` file with your settings:
 
@@ -181,12 +211,17 @@ GUEST_SSID=Guest-Network
 GUEST_PASSWORD=change_guest_password
 ```
 
-### 2. Run Configuration
+### 2. Run THE MAIN Script
 
 ```bash
+# Make executable (only first time)
 chmod +x configure-router.exp
+
+# Run THE MAIN configuration script
 ./configure-router.exp
 ```
+
+**⚠️ Don't run any other .exp files!**
 
 The script will:
 - ✅ Read all settings from `.env`
@@ -296,10 +331,9 @@ The configuration is **fully portable** across different networks:
 ## Files
 
 ### Configuration Files
-- **`.env`** - All configurable settings
-- **`configure-router.exp`** - Main configuration script (IDEMPOTENT)
-- **`router-ssh.sh`** - Helper for SSH commands
-- **`update-hostname.exp`** - Update hostname only
+- **`.env`** - All configurable settings **(YOU EDIT THIS)**
+- **`configure-router.exp`** - **⭐ THE MAIN SCRIPT ⭐** (IDEMPOTENT) - **THIS IS WHAT YOU RUN**
+- **`router-ssh.sh`** - Helper for SSH commands (optional, don't run directly)
 
 ### Documentation
 - **`README.md`** - This file

@@ -6,6 +6,7 @@
 # Backup directories (may contain sensitive router configs)
 backups/
 /tmp/
+old-scripts/
 
 # Temporary files
 *.tmp
@@ -25,7 +26,6 @@ backups/
 *.sublime-project
 *.sublime-workspace
 
-# SSH helper (may contain credentials in future versions)
 ssh-helper.exp
 
 # Test results
