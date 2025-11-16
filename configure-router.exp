@@ -1,0 +1,384 @@
+#!/usr/bin/expect -f
+# Router configuration script - reads all settings from .env
+# This script is IDEMPOTENT - safe to run multiple times
+# Usage: ./configure-router.exp
+
+set timeout 180
+
+# Read configuration from .env
+set env_file [open ".env" r]
+while {[gets $env_file line] >= 0} {
+    if {[regexp {^ROUTER_IP=(.*)$} $line -> val]} { set ROUTER_IP $val }
+    if {[regexp {^ROUTER_USER=(.*)$} $line -> val]} { set ROUTER_USER $val }
+    if {[regexp {^ROUTER_PASS=(.*)$} $line -> val]} { set ROUTER_PASS $val }
+    if {[regexp {^ROUTER_HOSTNAME=(.*)$} $line -> val]} { set ROUTER_HOSTNAME $val }
+    if {[regexp {^FAILSAFE_IP=(.*)$} $line -> val]} { set FAILSAFE_IP $val }
+    if {[regexp {^GUEST_IP=(.*)$} $line -> val]} { set GUEST_IP $val }
+    if {[regexp {^MAIN_SSID=(.*)$} $line -> val]} { set MAIN_SSID $val }
+    if {[regexp {^MAIN_PASSWORD=(.*)$} $line -> val]} { set MAIN_PASSWORD $val }
+    if {[regexp {^GUEST_SSID=(.*)$} $line -> val]} { set GUEST_SSID $val }
+    if {[regexp {^GUEST_PASSWORD=(.*)$} $line -> val]} { set GUEST_PASSWORD $val }
+}
+close $env_file
+
+# Extract failsafe netmask (assuming /24)
+set FAILSAFE_NETMASK "255.255.255.0"
+set GUEST_NETMASK "255.255.255.0"
+
+puts "=========================================="
+puts "Router Configuration (Idempotent)"
+puts "=========================================="
+puts "Hostname: $ROUTER_HOSTNAME"
+puts "Failsafe IP: $FAILSAFE_IP"
+puts "Guest IP: $GUEST_IP"
+puts "Main SSID: $MAIN_SSID"
+puts "Guest SSID: $GUEST_SSID"
+puts "=========================================="
+puts ""
+
+spawn ssh -o StrictHostKeyChecking=no $ROUTER_USER@$ROUTER_IP
+
+expect "password:"
+send "$ROUTER_PASS\r"
+
+expect "# "
+send "echo 'Starting configuration...'\r"
+
+# Network configuration
+expect "# "
+send "echo 'Configuring network...'\r"
+
+expect "# "
+send "uci set network.lan.proto='dhcp'\r"
+expect "# "
+send "uci set network.lan.hostname='$ROUTER_HOSTNAME'\r"
+expect "# "
+send "uci delete network.lan.ipaddr 2>/dev/null || true\r"
+expect "# "
+send "uci delete network.lan.netmask 2>/dev/null || true\r"
+expect "# "
+
+send "uci set network.lan_failsafe=interface\r"
+expect "# "
+send "uci set network.lan_failsafe.proto='static'\r"
+expect "# "
+send "uci set network.lan_failsafe.device='br-lan'\r"
+expect "# "
+send "uci set network.lan_failsafe.ipaddr='$FAILSAFE_IP'\r"
+expect "# "
+send "uci set network.lan_failsafe.netmask='$FAILSAFE_NETMASK'\r"
+expect "# "
+
+send "uci set network.guest.ipaddr='$GUEST_IP'\r"
+expect "# "
+send "uci set network.guest.netmask='$GUEST_NETMASK'\r"
+expect "# "
+send "uci set network.guest.disabled='0'\r"
+expect "# "
+
+send "echo 'Network config done'\r"
+expect "# "
+
+# Wireless configuration
+send "echo 'Configuring wireless...'\r"
+expect "# "
+
+send "uci set wireless.default_radio0.ssid='$MAIN_SSID'\r"
+expect "# "
+send "uci set wireless.default_radio0.key='$MAIN_PASSWORD'\r"
+expect "# "
+send "uci set wireless.default_radio1.ssid='$MAIN_SSID'\r"
+expect "# "
+send "uci set wireless.default_radio1.key='$MAIN_PASSWORD'\r"
+expect "# "
+
+send "uci set wireless.guest5g.ssid='$GUEST_SSID'\r"
+expect "# "
+send "uci set wireless.guest5g.key='$GUEST_PASSWORD'\r"
+expect "# "
+send "uci set wireless.guest5g.disabled='0'\r"
+expect "# "
+send "uci set wireless.guest2g.ssid='$GUEST_SSID'\r"
+expect "# "
+send "uci set wireless.guest2g.key='$GUEST_PASSWORD'\r"
+expect "# "
+send "uci set wireless.guest2g.disabled='0'\r"
+expect "# "
+
+send "echo 'Wireless config done'\r"
+expect "# "
+
+# Firewall configuration (IDEMPOTENT)
+send "echo 'Configuring firewall (idempotent)...'\r"
+expect "# "
+
+# Clean up existing guest forwarding rules
+send "echo 'Removing old guest forwarding rules...'\r"
+expect "# "
+send "for idx in \$(uci show firewall | grep \"@forwarding\\\[\" | grep \".src='guest'\" | cut -d\\\[ -f2 | cut -d\\\] -f1 | sort -rn); do uci delete firewall.@forwarding\\\[\$idx\\\]; done\r"
+expect "# "
+
+# Clean up existing guest block rules (by name pattern)
+send "echo 'Removing old guest block rules...'\r"
+expect "# "
+send "for idx in \$(uci show firewall | grep \"@rule\\\[\" | grep -E \"name='Block guest|name='Block guest ICMP'\" | cut -d\\\[ -f2 | cut -d\\\] -f1 | sort -rn); do uci delete firewall.@rule\\\[\$idx\\\]; done\r"
+expect "# "
+
+# Clean up existing firewall includes for guest-nat
+send "echo 'Removing old firewall includes...'\r"
+expect "# "
+send "for idx in \$(uci show firewall | grep \"@include\\\[\" | grep \"path='/etc/firewall.guest-nat'\" | cut -d\\\[ -f2 | cut -d\\\] -f1 | sort -rn); do uci delete firewall.@include\\\[\$idx\\\]; done\r"
+expect "# "
+
+# Set guest zone settings
+send "echo 'Configuring guest zone...'\r"
+expect "# "
+send "uci set firewall.@zone\\\[2\\\].masq='1'\r"
+expect "# "
+send "uci set firewall.@zone\\\[2\\\].input='REJECT'\r"
+expect "# "
+send "uci set firewall.@zone\\\[2\\\].output='ACCEPT'\r"
+expect "# "
+send "uci set firewall.@zone\\\[2\\\].forward='ACCEPT'\r"
+expect "# "
+
+# Add guest→wan forwarding
+send "echo 'Adding guest->wan forwarding...'\r"
+expect "# "
+send "uci add firewall forwarding\r"
+expect "# "
+send "uci set firewall.@forwarding\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@forwarding\\\[-1\\\].dest='wan'\r"
+expect "# "
+send "uci set firewall.@forwarding\\\[-1\\\].enabled='1'\r"
+expect "# "
+
+# Add guest→lan forwarding (with block rules)
+send "echo 'Adding guest->lan forwarding...'\r"
+expect "# "
+send "uci add firewall forwarding\r"
+expect "# "
+send "uci set firewall.@forwarding\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@forwarding\\\[-1\\\].dest='lan'\r"
+expect "# "
+
+# Add private IP block rules (TCP/UDP)
+send "echo 'Adding private IP block rules...'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest to 10.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='10.0.0.0/8'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest to 172.16.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='172.16.0.0/12'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest to 192.168.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='192.168.0.0/16'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+# Add private IP block rules (ICMP)
+send "echo 'Adding ICMP block rules...'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest ICMP to 10.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].proto='icmp'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='10.0.0.0/8'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest ICMP to 172.16.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].proto='icmp'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='172.16.0.0/12'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+send "uci add firewall rule\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].name='Block guest ICMP to 192.168.x'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].src='guest'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest='lan'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].proto='icmp'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].dest_ip='192.168.0.0/16'\r"
+expect "# "
+send "uci set firewall.@rule\\\[-1\\\].target='REJECT'\r"
+expect "# "
+
+send "echo 'Firewall config done'\r"
+expect "# "
+
+# DHCP configuration
+send "echo 'Configuring DHCP...'\r"
+expect "# "
+
+send "uci set dhcp.lan.ignore='1'\r"
+expect "# "
+send "uci set dhcp.guest.ignore='0'\r"
+expect "# "
+
+send "echo 'DHCP config done'\r"
+expect "# "
+
+# Show changes
+send "echo ''\r"
+expect "# "
+send "echo 'Changes to be applied:'\r"
+expect "# "
+send "uci changes | head -40\r"
+expect "# "
+
+# Commit
+send "echo ''\r"
+expect "# "
+send "echo 'Committing changes...'\r"
+expect "# "
+send "uci commit\r"
+expect "# "
+
+# Create custom NAT script
+send "echo 'Creating custom NAT script...'\r"
+expect "# "
+send "cat > /etc/firewall.guest-nat << 'INNEREOF'\r"
+send "#!/bin/sh\n"
+send "# Guest network NAT via br-lan\n"
+send "nft insert rule inet fw4 srcnat oifname \\\"br-lan\\\" ip saddr $GUEST_IP/24 masquerade comment \\\"Guest NAT via LAN\\\"\n"
+send "INNEREOF\r"
+expect "# "
+send "chmod +x /etc/firewall.guest-nat\r"
+expect "# "
+
+# Add firewall include
+send "echo 'Adding firewall include...'\r"
+expect "# "
+send "uci add firewall include\r"
+expect "# "
+send "uci set firewall.@include\\\[-1\\\].path='/etc/firewall.guest-nat'\r"
+expect "# "
+send "uci set firewall.@include\\\[-1\\\].reload='1'\r"
+expect "# "
+send "uci commit firewall\r"
+expect "# "
+
+# Restart services
+send "echo ''\r"
+expect "# "
+send "echo 'Restarting network...'\r"
+expect "# "
+send "/etc/init.d/network restart\r"
+expect "# "
+
+send "echo 'Waiting 10 seconds...'\r"
+expect "# "
+send "sleep 10\r"
+expect "# "
+
+send "echo 'Restarting firewall...'\r"
+expect "# "
+send "/etc/init.d/firewall restart\r"
+expect "# "
+
+send "sleep 3\r"
+expect "# "
+
+send "echo 'Reloading WiFi...'\r"
+expect "# "
+send "wifi reload\r"
+expect "# "
+
+send "echo ''\r"
+expect "# "
+send "echo '========================================'\r"
+expect "# "
+send "echo 'Configuration complete!'\r"
+expect "# "
+send "echo '========================================'\r"
+expect "# "
+send "echo 'Router hostname: $ROUTER_HOSTNAME'\r"
+expect "# "
+send "echo 'Failsafe IP: $FAILSAFE_IP'\r"
+expect "# "
+send "echo 'Guest IP: $GUEST_IP'\r"
+expect "# "
+send "echo 'Main SSID: $MAIN_SSID'\r"
+expect "# "
+send "echo 'Guest SSID: $GUEST_SSID'\r"
+expect "# "
+send "echo '========================================'\r"
+expect "# "
+send "echo ''\r"
+expect "# "
+send "echo 'Current br-lan IPs:'\r"
+expect "# "
+send "ip -4 addr show br-lan | grep inet\r"
+expect "# "
+send "echo ''\r"
+expect "# "
+send "echo 'Guest firewall rules count:'\r"
+expect "# "
+send "uci show firewall | grep -c \"Block guest\"\r"
+expect "# "
+send "echo ''\r"
+expect "# "
+send "echo 'You can now test:'\r"
+expect "# "
+send "echo '  Main network: Connect to \"$MAIN_SSID\"'\r"
+expect "# "
+send "echo '  Guest network: Connect to \"$GUEST_SSID\"'\r"
+expect "# "
+send "echo '  Router access: ssh root@$FAILSAFE_IP'\r"
+expect "# "
+
+send "exit\r"
+expect eof

@@ -1,0 +1,33 @@
+# Sensitive files with credentials
+.env
+*.env.local
+*.env.production
+
+# Backup directories (may contain sensitive router configs)
+backups/
+/tmp/
+
+# Temporary files
+*.tmp
+*.log
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDE
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# SSH helper (may contain credentials in future versions)
+ssh-helper.exp
+
+# Test results
+test-results/
+*.test.log
